@@ -893,7 +893,11 @@ EndLayout :: proc "contextless" (deltaTime: f32 = 0) -> ClayArray(RenderCommand)
 	}
 
 	// Prune stale hash map items (skip empty 64-byte chunks with SIMD)
-	CHUNK_LANES :: max(4, simd.NATIVE_SIMD_BIT_WIDTH / 32)
+	when #defined(simd.NATIVE_SIMD_BIT_WIDTH) {
+		CHUNK_LANES :: max(4, simd.NATIVE_SIMD_BIT_WIDTH / 32)
+	} else {
+		CHUNK_LANES :: 4
+	}
 	EMPTY_CHUNK :: (#simd[CHUNK_LANES]i32)(-1)
 	buckets := ctx.layoutElementsHashMap.internalArray
 	cap := ctx.layoutElementsHashMap.capacity

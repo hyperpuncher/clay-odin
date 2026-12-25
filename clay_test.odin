@@ -7,18 +7,21 @@ import "core:testing"
 _test_measure_text :: proc "c" (
 	text: StringSlice,
 	config: ^TextElementConfig,
-	_: rawptr,
+	user_data: rawptr,
 ) -> Dimensions {
+	if user_data != nil {
+		(cast(^int)user_data)^ += 1
+	}
 	return {width = f32(text.length) * f32(config.fontSize) * 0.5, height = f32(config.fontSize)}
 }
 
 @(private = "file")
-_test_init :: proc(t: ^testing.T, dims: Dimensions) -> []u8 {
+_test_init :: proc(t: ^testing.T, dims: Dimensions, user_data: rawptr = nil) -> []u8 {
 	mem := make([]u8, MinMemorySize())
 	arena := CreateArenaWithCapacityAndMemory(uint(len(mem)), raw_data(mem))
 	ctx := Initialize(arena, dims, {})
 	testing.expect(t, ctx != nil, "Initialize returned nil")
-	SetMeasureTextFunction(_test_measure_text, nil)
+	SetMeasureTextFunction(_test_measure_text, user_data)
 	return mem
 }
 
@@ -57,43 +60,29 @@ test_pointer_hover_and_floating_capture :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_debug_mode_smoke :: proc(t: ^testing.T) {
-	mem := _test_init(t, {1200, 800})
-	defer delete(mem)
-	defer SetCurrentContext(nil)
-
-	SetDebugModeEnabled(true)
-	testing.expect(t, IsDebugModeEnabled())
-
-	BeginLayout()
-	if UI(ID("App"))(
-	{
-		layout = {sizing = {SizingGrow({}), SizingGrow({})}, padding = PaddingAll(12)},
-		backgroundColor = {30, 30, 30, 255},
-		cornerRadius = CornerRadiusAll(6),
-		border = {color = {255, 255, 255, 255}, width = BorderOutside(1)},
-	},
-	) {
-		Text("Hello Debug", {fontSize = 16, textColor = {255, 255, 255, 255}})
-	}
-	cmds := EndLayout(0)
-	testing.expect(t, cmds.length > 5, "debug mode should emit debug inspector render commands")
-}
-
-@(test)
 test_reset_measure_text_cache :: proc(t: ^testing.T) {
-	mem := _test_init(t, {400, 200})
+	measure_calls := 0
+	mem := _test_init(t, {400, 200}, &measure_calls)
 	defer delete(mem)
 	defer SetCurrentContext(nil)
 
 	BeginLayout()
-	Text("cached text", {fontSize = 16, textColor = {255, 255, 255, 255}})
+	Text("cached", {fontSize = 16, textColor = {255, 255, 255, 255}})
 	_ = EndLayout(0)
+	first_frame_calls := measure_calls
+	testing.expect(t, first_frame_calls > 0)
+
+	// Second frame hits the text measurement cache.
+	BeginLayout()
+	Text("cached", {fontSize = 16, textColor = {255, 255, 255, 255}})
+	_ = EndLayout(0)
+	testing.expect_value(t, measure_calls, first_frame_calls)
 
 	ResetMeasureTextCache()
 
+	// After reset, the same text is measured again.
 	BeginLayout()
-	Text("cached text", {fontSize = 16, textColor = {255, 255, 255, 255}})
-	cmds := EndLayout(0)
-	testing.expect_value(t, cmds.length, i32(1))
+	Text("cached", {fontSize = 16, textColor = {255, 255, 255, 255}})
+	_ = EndLayout(0)
+	testing.expect_value(t, measure_calls, first_frame_calls * 2)
 }

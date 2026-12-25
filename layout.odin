@@ -88,26 +88,12 @@ _OpenElement :: proc "contextless" () {
 		ctx.booleanWarnings.maxElementsExceeded = true
 		return
 	}
-	open_layout_element := _array_add(&ctx.layoutElements, _LayoutElement{})
-	_array_add(&ctx.openLayoutElementStack, ctx.layoutElements.length - 1)
 	parent_element := _array_get(
 		&ctx.layoutElements,
-		_array_get_value(&ctx.openLayoutElementStack, ctx.openLayoutElementStack.length - 2),
+		_array_get_value(&ctx.openLayoutElementStack, ctx.openLayoutElementStack.length - 1),
 	)
 	offset := u32(parent_element.children.length) + u32(parent_element.floatingChildrenCount)
-	element_id := _hash_number(offset, parent_element.id)
-	open_layout_element.id = element_id.id
-	_add_hash_map_item(element_id, open_layout_element)
-	_array_add(&ctx.layoutElementIdStrings, element_id.stringId)
-	if ctx.openClipElementStack.length > 0 {
-		_array_set(
-			&ctx.layoutElementClipElementIds,
-			ctx.layoutElements.length - 1,
-			_array_get_value(&ctx.openClipElementStack, ctx.openClipElementStack.length - 1),
-		)
-	} else {
-		_array_set(&ctx.layoutElementClipElementIds, ctx.layoutElements.length - 1, 0)
-	}
+	_OpenElementWithId(_hash_number(offset, parent_element.id))
 }
 
 _OpenElementWithId :: proc "contextless" (id: ElementId) {
