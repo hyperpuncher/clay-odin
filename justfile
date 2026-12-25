@@ -2,6 +2,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 set script-interpreter := ["bash", "-euo", "pipefail"]
 set default-list
 
+clay_h := env("CLAY_H", home_directory() / "docs/clay/clay.h")
 vet_flags := "-vet -vet-cast -vet-style -vet-semicolon -vet-tabs"
 
 # format all odin source files
@@ -39,7 +40,10 @@ bench iters="2000": _build-c-ref
 # build the C reference static library for diff tests and benchmarks
 [private]
 _build-c-ref: _dirs
-	@if [[ ! -f build/clay_c.a || /home/igor/docs/clay/clay.h -nt build/clay_c.a ]]; then 		cc -std=c99 -O3 -fPIC -DCLAY_IMPLEMENTATION -x c -c /home/igor/docs/clay/clay.h -o build/clay_c.o; 		ar rcs build/clay_c.a build/clay_c.o; 	fi
+	@if [[ ! -f build/clay_c.a || {{quote(clay_h)}} -nt build/clay_c.a ]]; then \
+		cc -std=c99 -O3 -fPIC -DCLAY_IMPLEMENTATION -x c -c {{quote(clay_h)}} -o build/clay_c.o; \
+		ar rcs build/clay_c.a build/clay_c.o; \
+	fi
 
 # ensure build directory exists
 [private]
